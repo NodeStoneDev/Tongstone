@@ -70,9 +70,7 @@ jobs:
 
       - name: test
         shell: bash
-        run: |
-          export PATH="/c/msys64/ucrt64/bin:$PATH"
-          cargo test --workspace
+        run: cargo test --workspace
 
       - name: smoke
         shell: bash
