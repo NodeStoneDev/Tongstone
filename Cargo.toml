@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["crates/tongstone-core", "crates/tongstone-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "Apache-2.0"
+repository = "https://github.com/NodeStoneDev/Tongstone"
+authors = ["Nodestone contributors"]
+
+[workspace.dependencies]
+tongstone-core = { path = "crates/tongstone-core" }
+# The Nodestone crates are not published to crates.io, so they are pinned to a
+# revision rather than a version: that keeps every build - local and CI -
+# against the exact SDK binding this tool was verified with.
+nodestone-core = { git = "https://github.com/NodeStoneDev/NodeStoneClient", rev = "75a2427af3d092c2d6b7ea0203dbc56ab9fdb206" }
+clap = { version = "4", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json", "tls"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,15 @@
+[package]
+name = "tongstone-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Throughput matrix benchmark for Nodestone HTTP delivery"
+
+[dependencies]
+nodestone-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { workspace = true }

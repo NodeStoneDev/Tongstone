@@ -1,0 +1,139 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: release (windows x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            unzip
+
+      - name: Fetch prebuilt native bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = (Get-Content .github/native-tag -Raw).Trim()
+          $base = "https://github.com/NodeStoneDev/NodeStoneSDK/releases/download/$tag"
+          Invoke-WebRequest -Uri "$base/nodestone-native-windows-x64.zip" -OutFile native.zip
+          Invoke-WebRequest -Uri "$base/nodestone-native-windows-x64.zip.sha256" -OutFile native.zip.sha256
+          $expected = ((Get-Content native.zip.sha256 -Raw).Trim() -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash native.zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) {
+            throw "native bundle sha256 mismatch: expected $expected, got $actual"
+          }
+          Expand-Archive -Path native.zip -DestinationPath "$env:GITHUB_WORKSPACE/sdk-src"
+          $inner = Get-ChildItem "$env:GITHUB_WORKSPACE/sdk-src" -Directory | Select-Object -First 1
+          "NODESTONE_SDK_DIR=$($inner.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NODESTONE_CA_BUNDLE=$($inner.FullName)/bin/ca-bundle.crt" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build
+        shell: bash
+        run: |
+          export PATH="/c/msys64/ucrt64/bin:$PATH"
+          cargo build --workspace --release --target x86_64-pc-windows-gnu
+
+      - name: Assemble distributable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $name = "tongstone-$version-windows-x64"
+          $dist = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          Copy-Item "target/x86_64-pc-windows-gnu/release/tongstone.exe" "$dist/tongstone.exe"
+          # The native layer is not optional: the binary links the SDK, so the
+          # whole DLL closure and the CA bundle ship beside it.
+          Copy-Item "$env:NODESTONE_SDK_DIR/bin/*.dll" $dist
+          Copy-Item "$env:NODESTONE_CA_BUNDLE" $dist
+          Copy-Item "README.md" $dist
+          "tongstone $version" | Out-File -FilePath "$dist/VERSION" -Encoding utf8
+
+          Compress-Archive -Path "$dist/*" -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File -FilePath "dist/$name.zip.sha256" -Encoding ascii
+          Write-Host "packaged $name.zip sha256 $hash"
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="/c/Program Files/GitHub CLI:$PATH"
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          tag="${GITHUB_REF_NAME}"
+          gh release create "$tag" dist/*.zip dist/*.sha256 \
+            --title "通石 Tongstone $version" \
+            --generate-notes --verify-tag \
+          || gh release upload "$tag" dist/*.zip dist/*.sha256 --clobber
+
+  linux:
+    name: release (linux x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch prebuilt native bundle
+        run: |
+          set -euo pipefail
+          tag="$(cat .github/native-tag)"
+          base="https://github.com/NodeStoneDev/NodeStoneSDK/releases/download/$tag"
+          curl -fsSL -o native.tar.gz "$base/nodestone-native-linux-x64.tar.gz"
+          curl -fsSL -o native.tar.gz.sha256 "$base/nodestone-native-linux-x64.tar.gz.sha256"
+          expected="$(awk '{print $1}' native.tar.gz.sha256)"
+          actual="$(sha256sum native.tar.gz | awk '{print $1}')"
+          [ "$actual" = "$expected" ] || { echo "sha256 mismatch"; exit 1; }
+          mkdir -p sdk-src
+          tar -xzf native.tar.gz -C sdk-src
+          inner="$(find sdk-src -maxdepth 1 -mindepth 1 -type d | head -n1)"
+          echo "NODESTONE_SDK_DIR=$PWD/$inner" >> "$GITHUB_ENV"
+          echo "NODESTONE_CA_BUNDLE=$PWD/$inner/bin/ca-bundle.crt" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --workspace --release
+
+      - name: Assemble distributable
+        run: |
+          set -euo pipefail
+          version="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          name="tongstone-$version-linux-x64"
+          dist="dist/$name"
+          mkdir -p "$dist"
+          cp target/release/tongstone "$dist/"
+          cp -a "$NODESTONE_SDK_DIR/lib/." "$dist/lib/"
+          cp "$NODESTONE_CA_BUNDLE" "$dist/"
+          cp README.md "$dist/"
+          echo "tongstone $version" > "$dist/VERSION"
+          tar -czf "dist/$name.tar.gz" -C dist "$name"
+          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          echo "packaged $name.tar.gz"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.sha256 \
+            --title "通石 Tongstone $(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" \
+            --generate-notes --verify-tag \
+          || gh release upload "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.sha256 --clobber
