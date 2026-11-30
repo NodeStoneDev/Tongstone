@@ -47,7 +47,8 @@ jobs:
           Expand-Archive -Path native.zip -DestinationPath "$env:GITHUB_WORKSPACE/sdk-src"
           $inner = Get-ChildItem "$env:GITHUB_WORKSPACE/sdk-src" -Directory | Select-Object -First 1
           "NODESTONE_SDK_DIR=$($inner.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "NODESTONE_CA_BUNDLE=$($inner.FullName)/bin/ca-bundle.crt" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $bundleCa = (Get-ChildItem -Path $inner.FullName -Filter ca-bundle.crt -Recurse | Select-Object -First 1).FullName
+          "NODESTONE_CA_BUNDLE=$bundleCa" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -112,7 +113,8 @@ jobs:
           tar -xzf native.tar.gz -C sdk-src
           inner="$(find sdk-src -maxdepth 1 -mindepth 1 -type d | head -n1)"
           echo "NODESTONE_SDK_DIR=$PWD/$inner" >> "$GITHUB_ENV"
-          echo "NODESTONE_CA_BUNDLE=$PWD/$inner/bin/ca-bundle.crt" >> "$GITHUB_ENV"
+          bundle_ca="$(find "$PWD/$inner" -name ca-bundle.crt | head -n1)"
+          echo "NODESTONE_CA_BUNDLE=$bundle_ca" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$PWD/$inner/lib" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
