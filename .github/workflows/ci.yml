@@ -70,12 +70,17 @@ jobs:
 
       - name: test
         shell: bash
-        run: cargo test --workspace
+        # The test harness executables load the SDK's DLL closure, and this
+        # cargo puts them outside target/<profile>/deps, so make the bundle's
+        # bin directory discoverable instead of relying on where they land.
+        run: |
+          export PATH="$(cygpath -u "$NODESTONE_SDK_DIR")/bin:/c/msys64/ucrt64/bin:$PATH"
+          cargo test --workspace
 
       - name: smoke
         shell: bash
         run: |
-          export PATH="/c/msys64/ucrt64/bin:$PATH"
+          export PATH="$(cygpath -u "$NODESTONE_SDK_DIR")/bin:/c/msys64/ucrt64/bin:$PATH"
           ./target/x86_64-pc-windows-gnu/release/tongstone.exe --work-dir "$RUNNER_TEMP/tw" info
           ./target/x86_64-pc-windows-gnu/release/tongstone.exe --work-dir "$RUNNER_TEMP/tw" list --long | head -5
 
