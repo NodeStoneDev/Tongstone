@@ -89,7 +89,7 @@ ns-128                  0.65       0.65    1.00x
 - `tongstone-<版本>-windows-x64.zip`
 - `tongstone-<版本>-linux-x64.tar.gz`
 
-Windows 和 Linux 都自带 SDK 的共享库闭包与 CA 证书，不需要额外装东西。
+Windows 和 Linux 都自带 SDK 的共享库闭包，不需要额外装东西。包里没有 CA 证书文件：自 SDK 0.2.0 起 TLS 校验走系统信任库，所以系统时间不对或系统根证书被裁过才会握手失败。
 
 ### 从源码
 

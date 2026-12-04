@@ -43,8 +43,12 @@ jobs:
           Expand-Archive -Path native.zip -DestinationPath "$env:GITHUB_WORKSPACE/sdk-src"
           $inner = Get-ChildItem "$env:GITHUB_WORKSPACE/sdk-src" -Directory | Select-Object -First 1
           "NODESTONE_SDK_DIR=$($inner.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          $bundleCa = (Get-ChildItem -Path $inner.FullName -Filter ca-bundle.crt -Recurse | Select-Object -First 1).FullName
-          "NODESTONE_CA_BUNDLE=$bundleCa" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # Optional since SDK 0.2.0: the bundle may ship no CA bundle at all,
+          # because TLS is verified against the system trust store.
+          $bundleCa = (Get-ChildItem -Path $inner.FullName -Filter ca-bundle.crt -Recurse | Select-Object -First 1)
+          if ($null -ne $bundleCa) {
+            "NODESTONE_CA_BUNDLE=$($bundleCa.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
 
       - name: Build
         shell: bash
@@ -63,9 +67,12 @@ jobs:
 
           Copy-Item "target/x86_64-pc-windows-gnu/release/tongstone.exe" "$dist/tongstone.exe"
           # The native layer is not optional: the binary links the SDK, so the
-          # whole DLL closure and the CA bundle ship beside it.
+          # whole DLL closure ships beside it. A CA bundle rides along only
+          # when the SDK bundle still carries one.
           Copy-Item "$env:NODESTONE_SDK_DIR/bin/*.dll" $dist
-          Copy-Item "$env:NODESTONE_CA_BUNDLE" $dist
+          if ($env:NODESTONE_CA_BUNDLE) {
+            Copy-Item "$env:NODESTONE_CA_BUNDLE" $dist
+          }
           Copy-Item "README.md" $dist
           "tongstone $version" | Out-File -FilePath "$dist/VERSION" -Encoding utf8
 
@@ -109,8 +116,11 @@ jobs:
           tar -xzf native.tar.gz -C sdk-src
           inner="$(find sdk-src -maxdepth 1 -mindepth 1 -type d | head -n1)"
           echo "NODESTONE_SDK_DIR=$PWD/$inner" >> "$GITHUB_ENV"
+          # Optional since SDK 0.2.0 (system trust store is the default).
           bundle_ca="$(find "$PWD/$inner" -name ca-bundle.crt | head -n1)"
-          echo "NODESTONE_CA_BUNDLE=$bundle_ca" >> "$GITHUB_ENV"
+          if [ -n "$bundle_ca" ]; then
+            echo "NODESTONE_CA_BUNDLE=$bundle_ca" >> "$GITHUB_ENV"
+          fi
 
       - name: Build
         # The tarball keeps the runtime closure in lib/, so bake $ORIGIN/lib
@@ -130,7 +140,9 @@ jobs:
           mkdir -p "$dist"
           cp target/release/tongstone "$dist/"
           cp -a "$NODESTONE_SDK_DIR/lib/." "$dist/lib/"
-          cp "$NODESTONE_CA_BUNDLE" "$dist/"
+          if [ -n "${NODESTONE_CA_BUNDLE:-}" ]; then
+            cp "$NODESTONE_CA_BUNDLE" "$dist/"
+          fi
           cp README.md "$dist/"
           echo "tongstone $version" > "$dist/VERSION"
           tar -czf "dist/$name.tar.gz" -C dist "$name"

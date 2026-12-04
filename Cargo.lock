@@ -341,8 +341,8 @@ dependencies = [
 
 [[package]]
 name = "nodestone-core"
-version = "0.1.2"
-source = "git+https://github.com/NodeStoneDev/NodeStoneClient?rev=3472cca812da00c89815ad78a980f2a6adadd838#3472cca812da00c89815ad78a980f2a6adadd838"
+version = "0.3.0"
+source = "git+https://github.com/NodeStoneDev/NodeStoneClient?rev=30b3026cde248cc3f8a8bb45b279be8f6814ea3f#30b3026cde248cc3f8a8bb45b279be8f6814ea3f"
 dependencies = [
  "nodestone-sys",
  "serde",
@@ -352,8 +352,8 @@ dependencies = [
 
 [[package]]
 name = "nodestone-sys"
-version = "0.1.2"
-source = "git+https://github.com/NodeStoneDev/NodeStoneClient?rev=3472cca812da00c89815ad78a980f2a6adadd838#3472cca812da00c89815ad78a980f2a6adadd838"
+version = "0.3.0"
+source = "git+https://github.com/NodeStoneDev/NodeStoneClient?rev=30b3026cde248cc3f8a8bb45b279be8f6814ea3f#30b3026cde248cc3f8a8bb45b279be8f6814ea3f"
 
 [[package]]
 name = "once_cell"
@@ -582,7 +582,7 @@ dependencies = [
 
 [[package]]
 name = "tongstone"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "nodestone-core",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "tongstone-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "nodestone-core",
  "serde",

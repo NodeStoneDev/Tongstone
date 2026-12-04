@@ -47,8 +47,12 @@ jobs:
           Expand-Archive -Path native.zip -DestinationPath "$env:GITHUB_WORKSPACE/sdk-src"
           $inner = Get-ChildItem "$env:GITHUB_WORKSPACE/sdk-src" -Directory | Select-Object -First 1
           "NODESTONE_SDK_DIR=$($inner.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          $bundleCa = (Get-ChildItem -Path $inner.FullName -Filter ca-bundle.crt -Recurse | Select-Object -First 1).FullName
-          "NODESTONE_CA_BUNDLE=$bundleCa" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # Optional since SDK 0.2.0: the bundle may ship no CA bundle at all,
+          # because TLS is verified against the system trust store.
+          $bundleCa = (Get-ChildItem -Path $inner.FullName -Filter ca-bundle.crt -Recurse | Select-Object -First 1)
+          if ($null -ne $bundleCa) {
+            "NODESTONE_CA_BUNDLE=$($bundleCa.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -113,8 +117,11 @@ jobs:
           tar -xzf native.tar.gz -C sdk-src
           inner="$(find sdk-src -maxdepth 1 -mindepth 1 -type d | head -n1)"
           echo "NODESTONE_SDK_DIR=$PWD/$inner" >> "$GITHUB_ENV"
+          # Optional since SDK 0.2.0 (system trust store is the default).
           bundle_ca="$(find "$PWD/$inner" -name ca-bundle.crt | head -n1)"
-          echo "NODESTONE_CA_BUNDLE=$bundle_ca" >> "$GITHUB_ENV"
+          if [ -n "$bundle_ca" ]; then
+            echo "NODESTONE_CA_BUNDLE=$bundle_ca" >> "$GITHUB_ENV"
+          fi
           echo "LD_LIBRARY_PATH=$PWD/$inner/lib" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
