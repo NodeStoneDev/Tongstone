@@ -1,5 +1,9 @@
 # 通石 Tongstone
 
+> **已归档**：Tongstone 已并入 [NodeStoneClient](https://github.com/NodeStoneDev/NodeStoneClient) 0.4.0，不再作为独立项目维护。请改用 NodeStoneClient 内置的 `nodestone matrix` 子命令；用法与选项见 [吞吐矩阵文档](https://github.com/NodeStoneDev/NodeStoneClient/blob/main/docs/matrix.md)。本仓库现有源码与 Releases 仅作历史保留。
+>
+> 原 `tongstone <子命令>` 直接对应 `nodestone matrix <子命令>`（`info`、`list`、`files`、`run`），参数保持兼容；`--work-dir` 的默认目录改为 `nodestone-matrix-work`，也可用 `--work-dir` 或环境变量 `NODESTONE_MATRIX_WORK` 覆盖。
+
 Nodestone 分发链路的速度矩阵测试器。
 
 一个问题：**让 Mojang 官方源和 bmclapi 镜像同时参与，下载到底会不会更快？并行度开多大才合适？**
